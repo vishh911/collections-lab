@@ -54,11 +54,39 @@ does well: borrower features vary enough that the greedy policy explores natural
 Thompson Sampling degrades when its posterior is scaled too wide (v = 1.0), because it
 keeps paying for exploratory calls it no longer needs.
 
+## Off-policy evaluation (`collections_lab/ope.py`)
+
+A lender can't run every new policy live to see whether it works. Off-policy evaluation
+estimates a new policy's value from data logged by the old one. Here the old policy is
+epsilon-greedy (epsilon = 0.3, with its propensities logged), and the new policy is a
+frozen LinUCB model trained on separate data. Four standard estimators score the new
+policy from the log alone, and each estimate is compared with its true value from the
+simulator.
+
+Absolute error vs true value (%, mean and 95% CI over 10 seeds):
+
+| Log size | Direct method | IPS | SNIPS | Doubly robust |
+|---|---|---|---|---|
+| 1,000 | 3.8 (1.5-6.1) | 9.1 (4.1-14.0) | 6.5 (3.0-10.0) | 5.6 (2.2-9.1) |
+| 5,000 | 2.8 (1.7-4.0) | 2.4 (0.7-4.0) | 2.2 (1.5-2.8) | 2.5 (1.3-3.6) |
+| 20,000 | 2.7 (1.7-3.6) | 2.0 (1.3-2.8) | **1.0 (0.4-1.6)** | **1.5 (0.8-2.3)** |
+
+- With 20,000 logged borrowers, SNIPS and doubly robust estimate the new policy's value
+  within about 1-1.5%, enough to see from old logs alone that it earns about 30% more per
+  borrower than the logging policy.
+- The direct method stalls near 2.7% error however much data it gets: its linear reward
+  model can't fit the true logistic response, so its bias does not shrink. The IPS-based
+  estimators are unbiased but noisy on small logs (9% error at 1,000 borrowers).
+- Doubly robust sits between the two, which is the reason it is the usual default.
+
+Run it: `python -m collections_lab.ope` (about 15 seconds).
+
 ## Limitations
 
 The borrowers are simulated, and the true response model is logistic while the policies
-fit linear models, so real data would be noisier and the oracle unknown. A production
-version would need off-policy evaluation on logged outreach data before going live.
+fit linear models, so real data would be noisier and the oracle unknown. The off-policy
+evaluation above also assumes logged propensities are exact, which real campaign logs
+often lack.
 
 ## Run
 
